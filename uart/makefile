@@ -17,7 +17,7 @@ SIZE    = avr-size
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -g -Wall -Wextra
 LDFLAGS = -mmcu=$(MCU)
 
-.PHONY: flash assembly clean all assembly_C size
+.PHONY: flash assembly clean all assembly_C size screen locate
 
 all:main.hex
 
@@ -45,6 +45,13 @@ assembly_C:main.elf
 clean:
 	@echo "Removing everything except source files"
 	rm -f main.o main.hex main.elf main.lst
+
+locate:
+	ls /dev/cu.*
+
+screen: 
+	screen /dev/cu.usbmodem11201 9600
+
 
 size:main.elf
 	$(SIZE) --mcu=$(MCU) -C main.elf
