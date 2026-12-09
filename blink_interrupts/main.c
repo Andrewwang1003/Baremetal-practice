@@ -13,4 +13,5 @@ int main(void){
 
 ISR(TIMER1_COMPA_vect){        // when OCF1A, Bit I, and OCIE1A are all set to 1, the ISR is automatically called
     PORTB ^= (1<<PORTB5);           // flips the LED 
+    
 }
