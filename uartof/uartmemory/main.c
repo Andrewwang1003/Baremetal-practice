@@ -50,7 +50,7 @@ void uart_send_string(const char *string) {
 
 // ---------------- STRING PROCESSING ----------------
 
-void uart_process_string(uint8_t *string,
+void uart_process_command(uint8_t *string,
                          uint16_t received_count,
                          uint8_t overrun_count) {
 

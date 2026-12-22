@@ -12,12 +12,13 @@ CC      = avr-gcc
 OBJCOPY = avr-objcopy
 OBJDUMP = avr-objdump
 SIZE    = avr-size
+HOST_CC = gcc
 
 # --- flags ---
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -g -Wall -Wextra
 LDFLAGS = -mmcu=$(MCU)
 
-.PHONY: flash assembly clean all assembly_C size screen locate
+.PHONY: flash assembly clean all assembly_C size screen locate run_test
 
 all:main.hex
 
@@ -34,6 +35,13 @@ main.elf:main.o
 main.o:main.c
 	$(CC) $(CFLAGS) -c main.c -o main.o
 
+# --- test.c (runs on your computer, not the board) ---
+test:test.c
+	$(HOST_CC) -Wall -Wextra -g test.c -o test
+
+run_test:test
+	./test
+
 assembly:main.elf
 	@echo "creating assembly"
 	$(OBJDUMP) -d main.elf > main.lst
@@ -44,7 +52,7 @@ assembly_C:main.elf
 
 clean:
 	@echo "Removing everything except source files"
-	rm -f main.o main.hex main.elf main.lst
+	rm -f main.o main.hex main.elf main.lst test
 
 locate:
 	ls /dev/cu.*

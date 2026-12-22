@@ -42,7 +42,7 @@ void uart_send_string(const char *string){
     }
 }
 
-void uart_process_string(uint8_t *string, uint16_t received_count, uint8_t overrun_count){
+void uart_process_command(uint8_t *string, uint16_t received_count, uint8_t overrun_count){
     while(*string != '\0'){
          if(*string == 'x'){                   // report
             uart_send_num(received_count);
@@ -106,7 +106,7 @@ int main(void){
             notepad[index] = '\0';
         }
         else if(received == '\n' || received == '\r'){
-            uart_process_string(notepad, received_count, overrun_count);
+            uart_process_command(notepad, received_count, overrun_count);
             notepad[0] = '\0';
             index = 0;
             received_count = 0;

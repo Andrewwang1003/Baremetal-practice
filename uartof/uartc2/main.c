@@ -6,7 +6,6 @@
 
 #define MAXSIZE 5
 #define CSTRINGSIZE 11
-
 // ---------------- UART FUNCTIONS ----------------
 
 uint8_t uart_receive_byte(void) {
@@ -41,6 +40,7 @@ void uart_send_num(uint16_t n) {
     }
 }
 
+
 void uart_send_string(const char *string) {
     while (*string != '\0') {
         uart_send_byte(*string);
@@ -50,61 +50,119 @@ void uart_send_string(const char *string) {
 
 // ---------------- STRING PROCESSING ----------------
 
-bool uart_process_string(uint8_t *string
-                        uint8_t *action,
-                        uint16_t *whole_value,
-                        uint16_t *decimal_place,){
+uint8_t uart_process_command(char* string,
+                         uint8_t *action,
+                         uint32_t *whole_value,
+                         uint16_t *decimal_place){
     if (string[0] == 'S'){
         *action = 'S';
     } 
     else if (string[0] == 'P'){
-        *action = 'P'
+        *action = 'P';
     } else {
-        return false;
+        return 1;
     }  
     if(string[1] != ' '){
-        return false;
+        return 1;
     }
 
     if(*action == 'S'){
-        for (uint8_t i = 2; string[i] != '\0'; i++) {
-            *whole_value *= 10;
-            if(string[i] < 48 || string[i] > 57){
-                return false
-            }
-            whole_value = *string + '0'
+        if (string[2] == '\0') {
+            return 1;
         }
-        return true;
+        for (uint8_t i = 2; string[i] != '\0'; i++) {
+            if(string[i] < '0' || string[i] > '9'){
+                return 1;
+            }
+            *whole_value *= 10;
+            *whole_value += string[i] - '0';
+        }
+        if(*whole_value > 65535){
+            return 2;
+        }
+        return 0;
     }
 
     if(*action == 'P'){
-        for (uint8_t i = 2; string[i] != '\0'; i++) {
-            if(*string >= 48 && *string <= 58){
+        uint8_t i;
+        bool decimal_found = false;
+        for (i = 2; string[i] != '\0'; i++) {
+            if(i == 2 && (string[i] < '0'|| string[i] > '9' )){
+                return 1;
+            }
+            if(string[i] >= '0' && string[i] <= '9'){
                 *whole_value *= 10;
-                whole_value = *string + '0';
+                *whole_value += string[i] - '0';
                 (*decimal_place)++;
             }
-        }
-        return true;
-
-
-
-        while(*string != '\0'){
-            if(*string >= 48 && *string <= 58){
-                *whole_value *= 10;
-                *whole_value = *string + '0'
-                (*decimal_place)++;
-            }
-            else if(*string == '.'){
+            else if(string[i] == '.'){
+                if(decimal_found){
+                    return 1;
+                }
                 *decimal_place = 0;
+                decimal_found = true;
             }
-            else {
-                return false;
+            else{
+                return 1;
             }
-            string++;
         }
-        return true;
+        if(*decimal_place == 1){
+            *whole_value *= 10;
+        }
+        if((string[i-1] < '0' || string[i-1] > '9' ) || !decimal_found){
+            return 1;
+        }
+        if(*decimal_place > 2){
+            return 3;
+        }
+        if(*whole_value > 65535){
+            return 2;
+        }
+        return 0;
     }
+    return 1;
+}
+
+// -------------- COMMAND PROCESSING --------------
+
+void uart_print_command(uint8_t action, uint16_t whole_value, uint16_t decimal_place){
+    if(action == 'S'){
+        uart_send_byte(action);
+        uart_send_string(" set to ");
+        uart_send_num(whole_value);
+        uart_send_string("\r\n");
+        return;
+    }
+    char temp[16];
+    temp[0] = '\0';    
+    uint16_t count = 0;
+    uint16_t len = 1;
+    while(count < 2){
+        for (uint16_t i = len; i > 0; i--) {
+            temp[i] = temp[i - 1];
+        }
+        temp[0] = whole_value % 10 + '0';
+        whole_value /= 10;
+        count++;
+        len++;
+    }
+    for (uint16_t i = len; i > 0; i--) {
+            temp[i] = temp[i - 1];
+        }
+    temp[0] = '.';
+    len++;
+    do{
+        for (uint16_t i = len; i > 0; i--) {
+            temp[i] = temp[i - 1];
+        }
+        temp[0] = whole_value % 10 + '0' ;
+        len++;
+        whole_value /= 10;
+    } while(whole_value > 0);
+    uart_send_byte(action);
+    uart_send_string(" set to ");
+    uart_send_string(temp);
+    uart_send_string("\r\n");
 }
 
 // ---------------- INITIALIZATION ----------------
@@ -164,12 +222,19 @@ int main(void){
             }
             last_value = (received == '\r');
             uint8_t action;
-            uint16_t whole_value = 0;
+            uint32_t whole_value = 0;
             uint16_t decimal_place = 0;
-
-            bool validity = uart_process_string((char *)notepad, &action, &whole_value, &decimal_place);
-
-            notepad[x] = '\0';
+            uint8_t validity = uart_process_command((char *)notepad, &action, &whole_value, &decimal_place);
+            if(validity == 0){
+                uart_print_command(action, whole_value, decimal_place);
+            } else if (validity == 1){
+                uart_send_string("ERR bad format\r\n");
+            } else if (validity == 2){
+                uart_send_string("ERR out of range\r\n");
+            } else if (validity == 3){
+                uart_send_string("ERR too many decimals\r\n");
+            }
+            notepad[0] = '\0';
             index = 0;
             char_count = 0;
         }
